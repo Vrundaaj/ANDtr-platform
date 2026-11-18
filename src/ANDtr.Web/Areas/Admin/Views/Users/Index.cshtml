@@ -19,6 +19,10 @@
                 title="Download the users matching the current filters as a CSV file (opens in Excel)">
             @Icons.Svg("download") Export CSV
         </button>
+        <button type="submit" form="user-filters" formaction="@Url.Action("ExportPdf")" class="btn btn-light"
+                title="Download the users matching the current filters as a PDF report">
+            @Icons.Svg("download") Export PDF
+        </button>
         <a class="btn btn-primary" asp-action="Create">@Icons.Svg("user-plus") New user</a>
     </div>
 </div>

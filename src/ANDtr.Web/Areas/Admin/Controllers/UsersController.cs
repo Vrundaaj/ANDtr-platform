@@ -37,11 +37,22 @@ public class UsersController(
                 u.Email,
                 u.Role,
                 u.Organisation,
-                u.IsDeleted ? "Deleted" : u.IsLocked ? "Locked out" : u.IsActive ? "Active" : "Inactive",
+                UserPdf.StatusOf(u),
                 u.LastLoginAt?.ToString("yyyy-MM-dd HH:mm") ?? "Never",
             }));
 
         return File(csv, "text/csv", $"users-{DateTime.UtcNow:yyyy-MM-dd}.csv");
+    }
+
+    // Same users and columns as Export, laid out as a printable PDF report.
+    public async Task<IActionResult> ExportPdf(UserListViewModel filter)
+    {
+        var users = await userService.ExportAsync(filter);
+        logger.LogInformation("{Admin} exported {Count} users as PDF", User.Identity?.Name, users.Count);
+
+        var now = DateTime.UtcNow;
+        var pdf = UserPdf.Build(users, filter, User.Identity?.Name, now);
+        return File(pdf, "application/pdf", $"users-{now:yyyy-MM-dd}.pdf");
     }
 
     // role and organisationId pre-fill the form, e.g. from "Add a customer user" on an organisation.

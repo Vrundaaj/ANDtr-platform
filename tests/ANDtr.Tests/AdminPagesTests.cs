@@ -127,6 +127,30 @@ public sealed class AdminPagesTests(WebAppFactory factory) : IClassFixture<WebAp
     }
 
     [Fact]
+    public async Task UsersExportPdf_DownloadsPdfOfTheFilteredUsers()
+    {
+        var admin = await factory.CreateSignedInClientAsync(Roles.Admin);
+
+        var response = await admin.GetAsync("/Admin/Users/ExportPdf?role=Customer");
+
+        response.EnsureSuccessStatusCode();
+        Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
+        Assert.EndsWith(".pdf", response.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(bytes, 0, 4));
+    }
+
+    [Fact]
+    public async Task UsersExportPdf_IsForAdminsOnly()
+    {
+        var employee = await factory.CreateSignedInClientAsync(Roles.Employee);
+
+        var response = await employee.GetAsync("/Admin/Users/ExportPdf");
+
+        Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task UsersExport_IsForAdminsOnly()
     {
         var employee = await factory.CreateSignedInClientAsync(Roles.Employee);
