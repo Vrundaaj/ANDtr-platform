@@ -1,5 +1,22 @@
+@* FILE: Reviews/Index.cshtml (FRONT END). Reviews page for employees. Not built yet. *@
 @{
     ViewData["Title"] = "Reviews";
+    // The planned features shown as cards.
+    FeatureCard[] features =
+    [
+        new("clipboard", "Your risk reviews", "Every review you have started, with its notices and findings."),
+        new("pencil", "Comments", "Add internal notes or comments your customer can see."),
+        new("share", "Sharing", "Choose which organisation a review is shared with."),
+    ];
 }
 
-<h1>Reviews</h1>
+@* Page title and short description. *@
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Reviews</h1>
+        <p class="page-subtitle">Organise relevant notices into risk reviews and share your findings.</p>
+    </div>
+</div>
+
+@* Show the cards. *@
+<partial name="_FeatureCards" model="features" />

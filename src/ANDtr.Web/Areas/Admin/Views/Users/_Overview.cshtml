@@ -1,0 +1,145 @@
+@* FILE: _Overview.cshtml (FRONT END). The numbers and charts above the users list. *@
+@model UserStats
+@{
+    // Doughnut geometry: one stroked circle per role, offset by the roles drawn before it.
+    const double radius = 60;
+    var circumference = 2 * Math.PI * radius;
+    var roleTotal = Model.ByRole.Sum(r => r.Value);
+    var maxCustomers = Math.Max(1, Model.CustomersByOrganisation.Select(o => o.Value).DefaultIfEmpty().Max());
+    var drawn = 0.0;
+}
+
+@* ---- Headline numbers ---- *@
+<div class="stat-grid">
+    @* Box 1: all users. *@
+    <div class="panel stat-card">
+        <span class="stat-icon tone-purple">@Icons.Svg("users", 20)</span>
+        <div>
+            <div class="stat-label">Total users</div>
+            <div class="stat-value">@Model.Total</div>
+            <div class="stat-hint">Across all roles</div>
+        </div>
+    </div>
+    @* Box 2: active users, and how many have not logged in for a long time. *@
+    <div class="panel stat-card">
+        <span class="stat-icon tone-green">@Icons.Svg("user-check", 20)</span>
+        <div>
+            <div class="stat-label">Active</div>
+            <div class="stat-value">@Model.Active</div>
+            <div class="stat-hint">@Model.Dormant with no login in @UserStats.DormantAfterDays days</div>
+        </div>
+    </div>
+    @* Box 3: inactive users. *@
+    <div class="panel stat-card">
+        <span class="stat-icon tone-grey">@Icons.Svg("user-x", 20)</span>
+        <div>
+            <div class="stat-label">Inactive</div>
+            <div class="stat-value">@Model.Inactive</div>
+            <div class="stat-hint">Deactivated, data kept</div>
+        </div>
+    </div>
+    @* Box 4: locked accounts. *@
+    <div class="panel stat-card">
+        <span class="stat-icon tone-amber">@Icons.Svg("lock", 20)</span>
+        <div>
+            <div class="stat-label">Locked out</div>
+            <div class="stat-value">@Model.Locked</div>
+            <div class="stat-hint">Too many wrong passwords</div>
+        </div>
+    </div>
+</div>
+
+@* ---- Charts ---- *@
+<div class="chart-grid">
+    @* Chart 1: a ring (doughnut) chart of users by role. *@
+    <section class="panel">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">Users by role</h2>
+                <p class="panel-subtitle">Who can do what in the platform</p>
+            </div>
+        </div>
+        <div class="panel-body">
+            <div class="donut">
+                <div class="donut-chart">
+                    <svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label="Users by role">
+                        <circle cx="75" cy="75" r="@radius" fill="none" stroke="#f3edf1" stroke-width="18" />
+                        @* Draw one coloured part of the ring for each role. *@
+                        @foreach (var role in Model.ByRole.Where(r => r.Value > 0))
+                        {
+                            var length = circumference * role.Value / roleTotal;
+                            <circle cx="75" cy="75" r="@radius" fill="none" stroke="@RoleColour(role.Label)" stroke-width="18"
+                                    stroke-dasharray="@Svg(length) @Svg(circumference - length)" stroke-dashoffset="@Svg(-drawn)" />
+                            drawn += length;
+                        }
+                    </svg>
+                    @* The total in the middle of the ring. *@
+                    <div class="donut-total">
+                        <strong>@roleTotal</strong>
+                        <span>users</span>
+                    </div>
+                </div>
+                @* The list next to the ring: colour, role, number and percent. *@
+                <ul class="legend">
+                    @foreach (var role in Model.ByRole)
+                    {
+                        <li>
+                            <span class="swatch" style="background: @RoleColour(role.Label)"></span>
+                            @role.Label
+                            <span class="value">@role.Value</span>
+                            <span class="share">@(roleTotal == 0 ? 0 : (int)Math.Round(100.0 * role.Value / roleTotal))%</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    @* Chart 2: bars showing customers per organisation. *@
+    <section class="panel">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">Customers per organisation</h2>
+                <p class="panel-subtitle">Organisations with the most customer users</p>
+            </div>
+            <a class="action" asp-controller="Organisations" asp-action="Index">View all @Icons.Svg("chevron-right", 14)</a>
+        </div>
+        <div class="panel-body">
+            @* No organisations: show a message. Otherwise draw one bar for each. *@
+            @if (Model.CustomersByOrganisation.Count == 0)
+            {
+                <div class="empty-state py-3">
+                    @Icons.Svg("building", 28)
+                    <strong>No organisations yet</strong>
+                    Create one to start adding customers.
+                </div>
+            }
+            else
+            {
+                <ul class="bars">
+                    @foreach (var organisation in Model.CustomersByOrganisation)
+                    {
+                        <li class="bar-row">
+                            <span class="bar-label" title="@organisation.Label">@organisation.Label</span>
+                            <span class="bar-track"><span class="bar-fill" style="width: @Svg(100.0 * organisation.Value / maxCustomers)%"></span></span>
+                            <span class="bar-value">@organisation.Value</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </section>
+</div>
+
+@functions {
+    // Chooses the chart colour for each role.
+    private static string RoleColour(string role) => role switch
+    {
+        Roles.Admin => "#bf4a85",
+        Roles.Employee => "#9a4aaf",
+        _ => "#1f8a4c",
+    };
+
+    // SVG and CSS need a dot as the decimal separator whatever the server culture is.
+    private static string Svg(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}

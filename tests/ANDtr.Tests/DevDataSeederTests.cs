@@ -1,3 +1,5 @@
+// FILE: DevDataSeederTests.cs (TEST). Tests that the test data is created correctly.
+// Each test has three steps: prepare the data, do the action, check the result with Assert.
 using ANDtr.Web.Data;
 using ANDtr.Web.Models;
 using Microsoft.AspNetCore.Identity;
@@ -16,8 +18,10 @@ public sealed class DevDataSeederTests : IDisposable
 
     public DevDataSeederTests() => _connection.Open();
 
+    // Cleans up when the test is finished.
     public void Dispose() => _connection.Dispose();
 
+    // Test: Seed Async / Without Secrets / Creates Roles And Skips Users.
     [Fact]
     public async Task SeedAsync_WithoutSecrets_CreatesRolesAndSkipsUsers()
     {
@@ -34,6 +38,7 @@ public sealed class DevDataSeederTests : IDisposable
         Assert.Empty(userManager.Users);
     }
 
+    // Test: Seed Async / With Secrets / Creates Confirmed User Per Role.
     [Fact]
     public async Task SeedAsync_WithSecrets_CreatesConfirmedUserPerRole()
     {
@@ -60,6 +65,7 @@ public sealed class DevDataSeederTests : IDisposable
         Assert.True(await userManager.CheckPasswordAsync(employee, "Test-Passw0rd!"));
     }
 
+    // Test: Seed Async / Run Twice / Does Not Duplicate.
     [Fact]
     public async Task SeedAsync_RunTwice_DoesNotDuplicate()
     {
@@ -79,6 +85,7 @@ public sealed class DevDataSeederTests : IDisposable
         Assert.Single(userManager.Users);
     }
 
+    // Test: Seed Async / With Weak Password / Logs And Does Not Throw.
     [Fact]
     public async Task SeedAsync_WithWeakPassword_LogsAndDoesNotThrow()
     {

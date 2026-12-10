@@ -1,0 +1,12 @@
+@* FILE: _Presence.cshtml (FRONT END). "Online" with a green dot, or "last seen today at 14:32", like WhatsApp. *@
+@model UserListItem
+
+@* Hovering shows the exact last login as well. *@
+<span class="presence @(Model.IsOnlineNow ? "is-online" : "")"
+      title="Last login: @(Model.LastLoginAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "never")">
+    @if (Model.IsOnlineNow)
+    {
+        <span class="presence-dot" aria-hidden="true"></span>
+    }
+    @Presence.Describe(Model.IsOnline, Model.LastSeenAt ?? Model.LastLoginAt)
+</span>

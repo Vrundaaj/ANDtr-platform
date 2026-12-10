@@ -1,0 +1,25 @@
+@* FILE: Organisations/Create.cshtml (FRONT END). The new organisation page. *@
+@model OrganisationFormViewModel
+@{
+    ViewData["Title"] = "New organisation";
+}
+
+@* Link back to the list, then the page title. *@
+<a asp-action="Index" class="back-link">@Icons.Svg("chevron-left", 14) Back to organisations</a>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">New organisation</h1>
+        <p class="page-subtitle">Add a customer organisation so reviews can be shared with its users.</p>
+    </div>
+</div>
+
+<div class="panel">
+    @* The form and its buttons are in separate files, so Edit can use them too. *@
+    <partial name="_OrganisationForm" model="Model" />
+    <partial name="_FormButtons" />
+</div>
+
+@section Scripts {
+    @* Scripts that check the fields in the browser. *@
+    <partial name="_ValidationScriptsPartial" />
+}

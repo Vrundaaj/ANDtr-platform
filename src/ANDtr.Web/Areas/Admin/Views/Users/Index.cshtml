@@ -1,5 +1,307 @@
+@* FILE: Users/Index.cshtml (FRONT END). The admin users list. Data comes from UsersController.cs. *@
+@model UserListViewModel
+@using Microsoft.AspNetCore.Html
+@using Microsoft.AspNetCore.Routing
 @{
     ViewData["Title"] = "Users";
+    // Work out the numbers for "Showing 1-10 of 25 users", and the current sort column.
+    var firstShown = Model.TotalCount == 0 ? 0 : (Model.Page - 1) * Model.PageSize + 1;
+    var lastShown = (Model.Page - 1) * Model.PageSize + Model.Users.Count;
+    var currentSort = string.IsNullOrEmpty(Model.Sort) ? UserSort.Name : Model.Sort;
 }
 
-<h1>Users</h1>
+@* Title and the buttons at the top. *@
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Users</h1>
+        <p class="page-subtitle">Create users, give them a role and deactivate accounts.</p>
+    </div>
+    <div class="page-actions">
+        @* ---- Export the access report with the current filters ---- *@
+        <div class="dropdown">
+            <button class="btn btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                @Icons.Svg("download") Export
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li>
+                    <a class="dropdown-item" href="@Url.Action("ExportExcel", Route())">
+                        <span class="menu-icon tone-green">@Icons.Svg("sheet")</span>
+                        <span>Excel spreadsheet<small>Filterable list of users</small></span>
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" href="@Url.Action("ExportPdf", Route())">
+                        <span class="menu-icon tone-purple">@Icons.Svg("file")</span>
+                        <span>PDF report<small>Access report to print or share</small></span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+        @* Button that opens the new user form. *@
+        <a class="btn btn-primary" asp-action="Create">@Icons.Svg("user-plus") New user</a>
+    </div>
+</div>
+
+@* Success or error message, then the numbers and charts. *@
+<partial name="_StatusMessage" />
+<partial name="_Overview" model="Model.Stats" />
+
+<section class="panel">
+    @* ---- Search and filters: the lists submit as soon as they change ---- *@
+    <form method="get" asp-action="Index" class="toolbar">
+        @* Hidden fields keep the other filters and the sort when searching. *@
+        <input type="hidden" asp-for="OrganisationId" />
+        <input type="hidden" asp-for="Sort" />
+        <input type="hidden" asp-for="Desc" />
+        @* Search box. data-live-search updates the table while typing (site.js). *@
+        <div class="input-icon">
+            @Icons.Svg("search")
+            <input asp-for="Search" class="form-control" placeholder="Search name or email…" aria-label="Search name or email"
+                   autocomplete="off" data-live-search="#user-results" />
+        </div>
+        @* Role filter. *@
+        <select asp-for="Role" class="form-select" aria-label="Role" onchange="this.form.submit()">
+            <option value="">All roles</option>
+            @foreach (var role in new[] { Roles.Admin, Roles.Employee, Roles.Customer })
+            {
+                <option value="@role">@role</option>
+            }
+        </select>
+        @* Status filter. *@
+        <select asp-for="Status" class="form-select" aria-label="Status" onchange="this.form.submit()">
+            <option value="">All statuses</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+            <option value="deleted">Deleted</option>
+        </select>
+        @* Shows the organisation filter, with an x to remove it. *@
+        @if (Model.OrganisationName is not null)
+        {
+            <span class="filter-chip">
+                @Icons.Svg("building", 14) @Model.OrganisationName
+                <a href="@Url.Action("Index", Route(organisationId: false))" aria-label="Show all organisations">@Icons.Svg("x", 14)</a>
+            </span>
+        }
+        <span class="toolbar-count">@Model.TotalCount @(Model.TotalCount == 1 ? "user" : "users")</span>
+    </form>
+
+    @* ---- Users table and paging: replaced in place by the live search (site.js) ---- *@
+    <div id="user-results">
+    <div class="table-wrap">
+        <table class="table app-table">
+            @* Column titles. Click one to sort by that column. *@
+            <thead>
+                <tr>
+                    <th>@SortHeader(UserSort.Name, "User", currentSort)</th>
+                    <th>@SortHeader(UserSort.Role, "Role", currentSort)</th>
+                    <th>@SortHeader(UserSort.Organisation, "Organisation", currentSort)</th>
+                    <th>@SortHeader(UserSort.Status, "Status", currentSort)</th>
+                    <th>@SortHeader(UserSort.LastSeen, "Last seen", currentSort)</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @* One table row for each user. *@
+                @foreach (var user in Model.Users)
+                {
+                    <tr class="@(user.IsActive ? "" : "row-inactive")">
+                        <td>
+                            @* Initials, name and email. A deleted user's name is not a link. *@
+                            <div class="cell-user">
+                                <span class="avatar @RoleTone(user.Role) @(user.IsOnlineNow ? "is-online" : "")">@DisplayText.Initials(user.FullName)</span>
+                                <span class="cell-user-text">
+                                    @if (user.IsDeleted)
+                                    {
+                                        <strong>@user.FullName</strong>
+                                    }
+                                    else
+                                    {
+                                        <a asp-action="Edit" asp-route-id="@user.Id"><strong>@user.FullName</strong></a>
+                                    }
+                                    <span>@user.Email</span>
+                                </span>
+                            </div>
+                        </td>
+                        <td><span class="pill pill-@(user.Role?.ToLowerInvariant() ?? "inactive")">@(user.Role ?? "None")</span></td>
+                        <td>
+                            @if (user.Organisation is null)
+                            {
+                                <span class="text-dash">—</span>
+                            }
+                            else
+                            {
+                                @user.Organisation
+                            }
+                        </td>
+                        @* Status label. *@
+                        <td><partial name="_StatusBadge" model="user" /></td>
+                        @* "Online" or "last seen today at 14:32", like WhatsApp. *@
+                        <td><partial name="_Presence" model="user" /></td>
+                        <td>
+                            @* Action buttons. data-confirm opens a Yes / No question first, then data-update shows the 3-second circle (site.js). *@
+                            <div class="row-actions">
+                                @* Employees (even deactivated or deleted ones) can have their reviews reassigned (A6). *@
+                                @if (user.Role == Roles.Employee)
+                                {
+                                    <a class="action" asp-action="Reviews" asp-route-id="@user.Id">@Icons.Svg("clipboard", 14) Reviews</a>
+                                }
+                                @* Deleted users can only be restored. *@
+                                @if (user.IsDeleted)
+                                {
+                                    <form asp-action="Restore" asp-route-id="@user.Id" method="post" class="inline-form" data-update="User restored successfully"
+                                          data-confirm="Restore @user.FullName?"
+                                          data-confirm-detail="They will be back in the users list as an active user and can sign in again."
+                                          data-confirm-yes="Yes, restore" data-confirm-tone="success">
+                                        <button type="submit" class="action is-success">@Icons.Svg("rotate", 14) Restore</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <a class="action" asp-action="Edit" asp-route-id="@user.Id">@Icons.Svg("pencil", 14) Edit</a>
+                                    @* Unlock button, only for locked accounts. *@
+                                    @if (user.IsLocked)
+                                    {
+                                        <form asp-action="Unlock" asp-route-id="@user.Id" method="post" class="inline-form" data-update="User unlocked successfully">
+                                            <button type="submit" class="action is-warning">@Icons.Svg("unlock", 14) Unlock</button>
+                                        </form>
+                                    }
+                                    @* Active users get Deactivate, inactive users get Reactivate. *@
+                                    @if (user.IsActive)
+                                    {
+                                        <form asp-action="Deactivate" asp-route-id="@user.Id" method="post" class="inline-form" data-update="User deactivated successfully"
+                                              data-confirm="Deactivate @user.FullName?"
+                                              data-confirm-detail="They will lose access straight away. You can reactivate them later. Their risk reviews stay with them until you reassign them from Reviews."
+                                              data-confirm-yes="Yes, deactivate">
+                                            <button type="submit" class="action is-danger">@Icons.Svg("power", 14) Deactivate</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <form asp-action="Reactivate" asp-route-id="@user.Id" method="post" class="inline-form" data-update="User reactivated successfully"
+                                              data-confirm="Reactivate @user.FullName?"
+                                              data-confirm-detail="They will be able to sign in again."
+                                              data-confirm-yes="Yes, reactivate" data-confirm-tone="success">
+                                            <button type="submit" class="action is-success">@Icons.Svg("rotate", 14) Reactivate</button>
+                                        </form>
+                                    }
+                                    @* Delete button. *@
+                                    <form asp-action="Delete" asp-route-id="@user.Id" method="post" class="inline-form" data-update="User deleted successfully"
+                                          data-confirm="Are you sure you want to delete @user.FullName?"
+                                          data-confirm-detail="They will be moved to the Deleted list and can no longer sign in. You can restore them from there."
+                                          data-confirm-yes="Yes, delete">
+                                        <button type="submit" class="action is-danger">@Icons.Svg("trash", 14) Delete</button>
+                                    </form>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @* No users found: show a helpful message. *@
+        @if (Model.Users.Count == 0)
+        {
+            <div class="empty-state">
+                @if (!string.IsNullOrWhiteSpace(Model.Search))
+                {
+                    @Icons.Svg("search", 32)
+                    <strong>No search results found</strong>
+                    <span>No users match “@Model.Search.Trim()”. Check the spelling, try another name or email, or <a asp-action="Index">clear the search</a>.</span>
+                }
+                else if (!string.IsNullOrEmpty(Model.Role) || !string.IsNullOrEmpty(Model.Status) || Model.OrganisationId is not null)
+                {
+                    @Icons.Svg("search", 32)
+                    <strong>No data available</strong>
+                    <span>No users match these filters. <a asp-action="Index">Clear the filters</a>.</span>
+                }
+                else
+                {
+                    @Icons.Svg("users", 32)
+                    <strong>No data available</strong>
+                    <span>There are no users yet. <a asp-action="Create">Add the first user</a>.</span>
+                }
+            </div>
+        }
+    </div>
+
+    @* ---- Paging ---- *@
+    <div class="panel-footer">
+        <span>Showing @firstShown–@lastShown of @Model.TotalCount users</span>
+        @* Page buttons, only if there is more than one page. *@
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="pager" aria-label="Users pages">
+                @* Previous button (disabled on the first page). *@
+                @if (Model.Page > 1)
+                {
+                    <a href="@Url.Action("Index", Route(page: Model.Page - 1))">@Icons.Svg("chevron-left", 14) Prev</a>
+                }
+                else
+                {
+                    <span class="disabled">@Icons.Svg("chevron-left", 14) Prev</span>
+                }
+                @* One button for each page number. *@
+                @for (var pageNumber = 1; pageNumber <= Model.TotalPages; pageNumber++)
+                {
+                    if (pageNumber == Model.Page)
+                    {
+                        <span class="current" aria-current="page">@pageNumber</span>
+                    }
+                    else
+                    {
+                        <a href="@Url.Action("Index", Route(page: pageNumber))">@pageNumber</a>
+                    }
+                }
+                @* Next button (disabled on the last page). *@
+                @if (Model.Page < Model.TotalPages)
+                {
+                    <a href="@Url.Action("Index", Route(page: Model.Page + 1))">Next @Icons.Svg("chevron-right", 14)</a>
+                }
+                else
+                {
+                    <span class="disabled">Next @Icons.Svg("chevron-right", 14)</span>
+                }
+            </nav>
+        }
+    </div>
+    </div>
+</section>
+
+@functions {
+    // Chooses the colour for each role.
+    private static string RoleTone(string? role) => role switch
+    {
+        Roles.Admin => "tone-purple",
+        Roles.Employee => "tone-blue",
+        Roles.Customer => "tone-green",
+        _ => "tone-grey",
+    };
+
+    // Query string for links, keeping the current filters and sort unless overridden.
+    private RouteValueDictionary Route(int? page = null, string? sort = null, bool? desc = null, bool organisationId = true)
+    {
+        var route = new RouteValueDictionary();
+        if (!string.IsNullOrEmpty(Model.Search)) route["search"] = Model.Search;
+        if (!string.IsNullOrEmpty(Model.Role)) route["role"] = Model.Role;
+        if (!string.IsNullOrEmpty(Model.Status)) route["status"] = Model.Status;
+        if (organisationId && Model.OrganisationId is int id) route["organisationId"] = id;
+        if (!string.IsNullOrEmpty(sort ?? Model.Sort)) route["sort"] = sort ?? Model.Sort;
+        if (desc ?? Model.Desc) route["desc"] = "true";
+        if (page is int pageNumber) route["page"] = pageNumber;
+        return route;
+    }
+
+    // Column heading that sorts by that column; clicking again flips the direction.
+    private IHtmlContent SortHeader(string key, string label, string currentSort)
+    {
+        var isSorted = currentSort == key;
+        var href = Url.Action("Index", Route(sort: key, desc: isSorted && !Model.Desc));
+        var icon = !isSorted ? Icons.Svg("sort", 12) : Icons.Svg(Model.Desc ? "chevron-down" : "chevron-up", 12);
+        var builder = new HtmlContentBuilder();
+        builder.AppendHtml($"<a href=\"{System.Net.WebUtility.HtmlEncode(href)}\" class=\"{(isSorted ? "is-sorted" : "")}\">");
+        builder.Append(label);
+        builder.AppendHtml(icon);
+        builder.AppendHtml("</a>");
+        return builder;
+    }
+}

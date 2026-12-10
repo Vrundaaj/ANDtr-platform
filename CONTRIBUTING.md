@@ -18,6 +18,7 @@ minutes. This file covers the conventions we hold each other to afterwards.
   committed.
 - ASP.NET Core Identity (individual accounts) with roles.
 - xUnit for tests.
+- ClosedXML (Excel) and QuestPDF (PDF, Community licence) for exported reports.
 - GitHub Actions CI (`.github/workflows/build.yml`): restore, build and test on every pull request
   and on every push to `main`.
 
@@ -54,10 +55,18 @@ Three rules, and the third is the one that bites:
   a button in a view is not access control.
 - A customer must only ever see findings shared with *their* account. Check ownership in the query
   itself — the role check alone lets one customer read another customer's findings.
+  `OrganisationService` does this for you: list reviews with `SharedWith(organisationId)` (the
+  organisation comes from `GetOrganisationIdAsync(User)`), and before showing one review call
+  `CanViewReviewAsync(User, reviewId)` and return `Forbid()` when it is false.
 
 ## Identity setup and dev seeding
 
-`Program.cs` registers Identity with `.AddRoles<IdentityRole>()`.
+`Program.cs` registers Identity with `AddIdentity<ApplicationUser, IdentityRole>`, using the rules in
+`Data/IdentitySetup.cs`: email is the username, and passwords need at least 8 characters with an
+upper-case letter and a digit. There is no self-registration — only an admin creates accounts. Login,
+logout and Access denied live in `AccountController` (`/Account/Login`, `/Account/AccessDenied`).
+`ApplicationSignInManager` refuses sign-in for users with `IsActive = false` and signs out a user on
+their next request once they are deactivated.
 
 `DevDataSeeder` runs **only when the environment is Development**. It applies migrations, creates
 the `Employee`, `Customer` and `Admin` roles, creates one test user per role, creates one
@@ -76,10 +85,9 @@ dotnet user-secrets --project src/ANDtr.Web set "Seed:Admin:Email" "admin@andtr.
 dotnet user-secrets --project src/ANDtr.Web set "Seed:Admin:Password" "<password>"
 ```
 
-If a secret is missing, or Identity rejects the password (minimum 6 characters, with an uppercase
-letter, a lowercase letter, a digit and a symbol), the seeder logs a warning and skips that user.
-Startup never fails because of seeding. Seeded users get `EmailConfirmed = true`, because
-`RequireConfirmedAccount` is on.
+If a secret is missing, or Identity rejects the password (minimum 8 characters, with an upper-case
+letter and a digit), the seeder logs a warning and skips that user. Startup never fails because of
+seeding.
 
 ## Domain model
 
@@ -89,8 +97,8 @@ relationships, required fields and indexes are configured in `ApplicationDbConte
 
 | Entity | Fields |
 |---|---|
-| `ApplicationUser : IdentityUser` | `OrganisationId` (nullable), `IsActive` (defaults to `true`) |
-| `CustomerOrganisation` | `Id`, `Name` |
+| `ApplicationUser : IdentityUser` | `FullName`, `OrganisationId` (nullable; required for customers, null for staff), `IsActive` (defaults to `true`), `CreatedAt`, `LastLoginAt?` |
+| `CustomerOrganisation` | `Id`, `Name` (unique), `ContactEmail`, `Notes?`, `CreatedAt` |
 | `Notice` | `Id`, `ProductCode`, `ProductCodeName`, `RegulationNumber`, `WebAddress`, `RecallNumber`, `ProductDescription`, `TradeName?`, `RecallClass`, `CenterClassificationDate`, `PostedInternetDate?`, `TerminationDate?`, `FeiNumber?`, `FirmName`, `ManufacturerRecallReason` |
 | `RiskReview` | `Id`, `Name`, `OwnerId` (employee), `OrganisationId?` (null until shared), `CreatedAt`, `SharedAt?` |
 | `ReviewNotice` | `Id`, `RiskReviewId`, `NoticeId`, `AddedAt` |
@@ -142,7 +150,7 @@ signed-in role's links.
   EF InMemory provider. `DevDataSeederTests` is the example to copy.
 - Integration tests built on `WebApplicationFactory` **must** call `builder.UseEnvironment("Testing")`.
   The factory defaults to Development, which would run the dev seeder against a real database.
-  `WebAppFactory` already does this and signs in through the real Identity login form, so
+  `WebAppFactory` already does this and signs in through the real `/Account/Login` form, so
   `AuthorizationTests` exercises the actual cookie and role pipeline. Add a route there whenever you
   add a controller.
 - New features need tests, and CI has to be green before anything merges.

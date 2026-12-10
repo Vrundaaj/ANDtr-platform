@@ -1,26 +1,101 @@
-﻿@using Microsoft.AspNetCore.Identity
+@* FILE: _LoginPartial.cshtml (FRONT END). The user's name and the Log out button in the top bar.
+   Clicking the name opens a small profile card with the user's email and contact details. *@
+@using ANDtr.Web.Data
+@using ANDtr.Web.Services
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
 @inject SignInManager<ApplicationUser> SignInManager
 @inject UserManager<ApplicationUser> UserManager
+@inject ApplicationDbContext Db
 
-<ul class="navbar-nav">
+@* Signed-in user's initials, name and role, with Log out. No sign-up link: only an admin creates accounts (A1). *@
 @if (SignInManager.IsSignedIn(User))
 {
-    <li class="nav-item">
-        <a  class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Manage/Index" title="Manage">Hello @User.Identity?.Name!</a>
-    </li>
-    <li class="nav-item">
-        <form  class="form-inline" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })">
-            <button  type="submit" class="nav-link btn btn-link text-dark">Logout</button>
+    // Find the user's role and name to show.
+    var role = Roles.All.FirstOrDefault(User.IsInRole) ?? "Signed in";
+    var name = User.FindFirst(ApplicationClaimsPrincipalFactory.FullNameClaim)?.Value ?? User.Identity?.Name;
+
+    // Read the contact details for the profile card (one small database query).
+    var userId = UserManager.GetUserId(User);
+    var profile = await Db.Users.AsNoTracking()
+        .Where(u => u.Id == userId)
+        .Select(u => new { u.Email, u.PhoneNumber, u.CreatedAt, OrganisationName = u.Organisation != null ? u.Organisation.Name : null })
+        .SingleOrDefaultAsync();
+
+    <div class="user-chip">
+        @* Bootstrap dropdown: clicking the name or initials opens the card below. *@
+        <div class="dropdown">
+            <button type="button" class="user-chip-toggle" data-bs-toggle="dropdown" data-bs-offset="0,10" aria-expanded="false" aria-label="Show my profile">
+                <span class="avatar">@DisplayText.Initials(name)</span>
+                <span class="user-chip-text">
+                    <strong>@name</strong>
+                    <small>@role</small>
+                </span>
+                @Icons.Svg("chevron-down", 14, "user-chip-caret")
+            </button>
+
+            @* ---- Profile card ---- *@
+            <div class="dropdown-menu dropdown-menu-end profile-card">
+                <div class="profile-card-head">
+                    <span class="avatar avatar-lg">@DisplayText.Initials(name)</span>
+                    <div>
+                        <strong>@name</strong>
+                        <span class="pill profile-role">@role</span>
+                    </div>
+                </div>
+                <ul class="profile-card-list">
+                    @* Email: clicking it opens the email app. *@
+                    <li>
+                        @Icons.Svg("mail", 16)
+                        <div>
+                            <small>Email</small>
+                            <a href="mailto:@profile?.Email">@profile?.Email</a>
+                        </div>
+                    </li>
+                    @* Phone: set by an admin on the Edit user page. *@
+                    <li>
+                        @Icons.Svg("phone", 16)
+                        <div>
+                            <small>Phone</small>
+                            @if (string.IsNullOrEmpty(profile?.PhoneNumber))
+                            {
+                                <span class="text-dash">Not added</span>
+                            }
+                            else
+                            {
+                                <a href="tel:@profile.PhoneNumber">@profile.PhoneNumber</a>
+                            }
+                        </div>
+                    </li>
+                    @* Organisation: only customers belong to one. *@
+                    @if (profile?.OrganisationName is not null)
+                    {
+                        <li>
+                            @Icons.Svg("building", 16)
+                            <div>
+                                <small>Organisation</small>
+                                <span>@profile.OrganisationName</span>
+                            </div>
+                        </li>
+                    }
+                    @* When the account was created. *@
+                    @if (profile is not null)
+                    {
+                        <li>
+                            @Icons.Svg("calendar", 16)
+                            <div>
+                                <small>Member since</small>
+                                <span>@profile.CreatedAt.ToLocalTime().ToString("d MMMM yyyy")</span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+
+        @* Log out form: sent to Logout in AccountController.cs. site.js shows the spinning circle. *@
+        <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="inline-form" data-redirect="logout">
+            <button type="submit" class="btn-logout">@Icons.Svg("logout", 15) Log out</button>
         </form>
-    </li>
+    </div>
 }
-else
-{
-    <li class="nav-item">
-        <a class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Register">Register</a>
-    </li>
-    <li class="nav-item">
-        <a class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Login">Login</a>
-    </li>
-}
-</ul>

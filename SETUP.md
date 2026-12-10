@@ -43,7 +43,7 @@ All three should finish with 0 errors, and all tests should pass.
 
 ## 6. Create your local test users
 
-Choose your own passwords. They need at least 6 characters, with an uppercase letter, a lowercase letter, a digit and a symbol. They're stored in user-secrets on your machine, not in the repo.
+Choose your own passwords. They need at least 8 characters, with an upper-case letter and a digit. They're stored in user-secrets on your machine, not in the repo.
 
 ```bash
 dotnet user-secrets --project src/ANDtr.Web set "Seed:Employee:Email" "employee@andtr.local"

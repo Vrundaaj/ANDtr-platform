@@ -1,3 +1,5 @@
+// FILE: AuthorizationTests.cs (TEST). Checks that each role can only open its own pages.
+// Each test has three steps: prepare the data, do the action, check the result with Assert.
 using System.Net;
 using ANDtr.Web.Data;
 
@@ -7,12 +9,17 @@ public sealed class AuthorizationTests(WebAppFactory factory) : IClassFixture<We
 {
     private static readonly string[] EmployeePaths = ["/Search", "/Reviews"];
     private static readonly string[] CustomerPaths = ["/SharedReviews", "/Notifications"];
-    private static readonly string[] AdminPaths = ["/Admin/Users", "/Admin/Organisations", "/Admin/Dataset", "/Admin/ActivityLog"];
+    private static readonly string[] AdminPaths =
+        [
+            "/Admin/Users", "/Admin/Users/Create", "/Admin/Users/ExportExcel", "/Admin/Users/ExportPdf",
+            "/Admin/Organisations", "/Admin/Organisations/Create", "/Admin/Dataset", "/Admin/ActivityLog",
+        ];
 
     public static TheoryData<string, string> OwnPaths() => Paths(ownPathsOnly: true);
 
     public static TheoryData<string, string> ForeignPaths() => Paths(ownPathsOnly: false);
 
+    // Test: Get / With Owning Role / Returns Ok.
     [Theory]
     [MemberData(nameof(OwnPaths))]
     public async Task Get_WithOwningRole_ReturnsOk(string role, string path)
@@ -24,6 +31,7 @@ public sealed class AuthorizationTests(WebAppFactory factory) : IClassFixture<We
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    // Test: Get / With Another Role / Is Denied.
     [Theory]
     [MemberData(nameof(ForeignPaths))]
     public async Task Get_WithAnotherRole_IsDenied(string role, string path)
@@ -35,6 +43,7 @@ public sealed class AuthorizationTests(WebAppFactory factory) : IClassFixture<We
         AssertDenied(response);
     }
 
+    // Test: Get / When Anonymous / Redirects To Login.
     [Theory]
     [InlineData("/Search")]
     [InlineData("/Reviews")]
@@ -51,9 +60,10 @@ public sealed class AuthorizationTests(WebAppFactory factory) : IClassFixture<We
         var response = await client.GetAsync(path);
 
         Assert.Equal(HttpStatusCode.Found, response.StatusCode);
-        Assert.Contains("/Identity/Account/Login", response.Headers.Location?.OriginalString);
+        Assert.Contains("/Account/Login", response.Headers.Location?.OriginalString);
     }
 
+    // Test: Get Root / When Signed In / Redirects To The Role Landing Page.
     [Theory]
     [InlineData(Roles.Employee, "/Search")]
     [InlineData(Roles.Customer, "/SharedReviews")]

@@ -1,0 +1,88 @@
+@* FILE: Login.cshtml (FRONT END). The login page. The form is sent to Login in AccountController.cs. *@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Log in";
+}
+
+<div class="auth-layout">
+    @* ---- Left: what the platform is for (hidden on small screens) ---- *@
+    <aside class="auth-aside">
+        <div class="app-brand">
+            <span class="brand-mark">@Icons.Svg("shield", 18)</span>
+            <span class="brand-text"><strong>ANDtr</strong><small>Recall Platform</small></span>
+        </div>
+
+        @* The text and feature list next to the form. *@
+        <div class="auth-headline">
+            <h2>Medical device safety, reviewed together.</h2>
+            <p>One place to search recall notices, record risk findings and share them with customers.</p>
+            <ul class="auth-features">
+                <li><span class="feature-icon">@Icons.Svg("search-check", 18)</span> Search FDA safety and recall notices</li>
+                <li><span class="feature-icon">@Icons.Svg("clipboard", 18)</span> Organise findings into risk reviews</li>
+                <li><span class="feature-icon">@Icons.Svg("share", 18)</span> Share securely with each customer organisation</li>
+            </ul>
+        </div>
+
+        @* Copyright line. The year updates by itself. *@
+        <div class="auth-legal">© @DateTime.UtcNow.Year ANDtr · Access is limited to authorised users.</div>
+    </aside>
+
+    @* ---- Right: the login form ---- *@
+    <section class="auth-main">
+        <div class="auth-card">
+            <span class="brand-mark">@Icons.Svg("shield", 22)</span>
+            @* Title of the login form. *@
+            <h1 class="auth-title">Welcome back</h1>
+            <p class="auth-subtitle">Sign in to the ANDtr Recall Platform to continue.</p>
+
+            @* The form. data-redirect tells site.js to show the spinning circle after a correct login. *@
+            <form asp-action="Login" method="post" novalidate data-redirect="login">
+                @* Hidden field: remembers the page the user wanted to open. *@
+                <input type="hidden" asp-for="ReturnUrl" />
+
+                @* One general message for a wrong email or password. *@
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger mb-4" role="alert"></div>
+
+                @* Email is the username - it is unique for every user. *@
+                <div class="mb-3">
+                    <label asp-for="Email" class="form-label"></label>
+                    <div class="input-icon">
+                        @Icons.Svg("mail")
+                        <input asp-for="Email" class="form-control" placeholder="name@company.com" autocomplete="username" autofocus />
+                    </div>
+                    <span asp-validation-for="Email"></span>
+                </div>
+
+                @* Password box, with the eye button that shows or hides the password. *@
+                <div class="mb-3">
+                    <label asp-for="Password" class="form-label"></label>
+                    <div class="password-field input-icon">
+                        @Icons.Svg("lock")
+                        <input asp-for="Password" class="form-control" placeholder="••••••••" autocomplete="current-password" />
+                        <button type="button" class="password-toggle" data-password-toggle="Password" aria-label="Show password">
+                            @Icons.Svg("eye")@Icons.Svg("eye-off")
+                        </button>
+                    </div>
+                    <span asp-validation-for="Password"></span>
+                </div>
+
+                @* Remember me tick box. *@
+                <div class="form-check mb-4">
+                    <input asp-for="RememberMe" class="form-check-input" />
+                    <label asp-for="RememberMe" class="form-check-label"></label>
+                </div>
+
+                @* The Log in button. It sends the form. *@
+                <button type="submit" class="btn btn-primary w-100 py-2">Log in</button>
+            </form>
+
+            @* There is no sign-up: only an admin can create accounts. *@
+            <p class="auth-footer">No account? Ask your administrator.</p>
+        </div>
+    </section>
+</div>
+
+@section Scripts {
+    @* Loads the scripts that check the fields in the browser. *@
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,81 @@
+@* FILE: Organisations/Edit.cshtml (FRONT END). The edit organisation page. *@
+@model OrganisationFormViewModel
+@{
+    ViewData["Title"] = "Edit organisation";
+}
+
+@* Link back to the list, then the organisation's name. *@
+<a asp-action="Index" class="back-link">@Icons.Svg("chevron-left", 14) Back to organisations</a>
+<div class="page-header">
+    <div class="cell-user">
+        <span class="avatar avatar-lg is-square tone-purple">@DisplayText.Initials(Model.Name)</span>
+        <div>
+            <h1 class="page-title mb-1">Edit organisation</h1>
+            <p class="page-subtitle">@Model.Name</p>
+        </div>
+    </div>
+</div>
+
+<div class="panel">
+    @* The same form that the Create page uses. *@
+    <partial name="_OrganisationForm" model="Model" />
+    <partial name="_FormButtons" />
+</div>
+
+@* ---- Customers already in this organisation ---- *@
+<section class="panel mt-4">
+    <div class="panel-header">
+        <div>
+            <h2 class="panel-title">Customer users in this organisation</h2>
+            <p class="panel-subtitle">@Model.Customers.Count @(Model.Customers.Count == 1 ? "user" : "users") can see reviews shared with @Model.Name.</p>
+        </div>
+        @* Opens the new user form with this organisation already chosen. *@
+        <a class="btn btn-light" asp-controller="Users" asp-action="Create" asp-route-role="@Roles.Customer" asp-route-organisationId="@Model.Id">
+            @Icons.Svg("user-plus") Add a customer user to this organisation
+        </a>
+    </div>
+    <div class="table-wrap">
+        <table class="table app-table">
+            <thead>
+                <tr>
+                    <th>User</th>
+                    <th>Status</th>
+                    <th>Last seen</th>
+                </tr>
+            </thead>
+            <tbody>
+                @* One table row for each customer. *@
+                @foreach (var customer in Model.Customers)
+                {
+                    <tr class="@(customer.IsActive ? "" : "row-inactive")">
+                        <td>
+                            <div class="cell-user">
+                                <span class="avatar tone-green @(customer.IsOnlineNow ? "is-online" : "")">@DisplayText.Initials(customer.FullName)</span>
+                                <span class="cell-user-text">
+                                    <a asp-controller="Users" asp-action="Edit" asp-route-id="@customer.Id"><strong>@customer.FullName</strong></a>
+                                    <span>@customer.Email</span>
+                                </span>
+                            </div>
+                        </td>
+                        <td><partial name="_StatusBadge" model="customer" /></td>
+                        <td><partial name="_Presence" model="customer" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @* No customers: show a message. *@
+        @if (Model.Customers.Count == 0)
+        {
+            <div class="empty-state">
+                @Icons.Svg("users", 32)
+                <strong>No customer users yet</strong>
+                Add one so this organisation can see shared reviews.
+            </div>
+        }
+    </div>
+</section>
+
+@section Scripts {
+    @* Scripts that check the fields in the browser. *@
+    <partial name="_ValidationScriptsPartial" />
+}

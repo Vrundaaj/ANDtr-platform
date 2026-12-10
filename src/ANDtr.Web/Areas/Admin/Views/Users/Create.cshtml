@@ -1,0 +1,22 @@
+@* FILE: Users/Create.cshtml (FRONT END). The new user page. *@
+@model UserFormViewModel
+@{
+    ViewData["Title"] = "New user";
+}
+
+@* Link back to the list, then the page title. *@
+<a asp-action="Index" class="back-link">@Icons.Svg("chevron-left", 14) Back to users</a>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">New user</h1>
+        <p class="page-subtitle">Create an account and choose what this person can access.</p>
+    </div>
+</div>
+
+@* The form itself is in _UserForm.cshtml. *@
+<partial name="_UserForm" model="Model" />
+
+@section Scripts {
+    @* Scripts that check the fields in the browser. *@
+    <partial name="_ValidationScriptsPartial" />
+}

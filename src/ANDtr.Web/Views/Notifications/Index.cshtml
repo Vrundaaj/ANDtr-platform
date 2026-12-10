@@ -1,5 +1,21 @@
+@* FILE: Notifications/Index.cshtml (FRONT END). Notifications page for customers. Not built yet. *@
 @{
     ViewData["Title"] = "Notifications";
+    // The planned features shown as cards.
+    FeatureCard[] features =
+    [
+        new("share", "New shared reviews", "A message whenever ANDtr shares a review with your organisation."),
+        new("pencil", "New comments", "A message when someone replies to a review you follow."),
+    ];
 }
 
-<h1>Notifications</h1>
+@* Page title and short description. *@
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Notifications</h1>
+        <p class="page-subtitle">Updates about reviews shared with your organisation.</p>
+    </div>
+</div>
+
+@* Show the cards. *@
+<partial name="_FeatureCards" model="features" />

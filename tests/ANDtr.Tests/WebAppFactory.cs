@@ -1,3 +1,4 @@
+// FILE: WebAppFactory.cs (TEST). Helper: runs the whole website in memory, so the tests can use it without a browser.
 using System.Net;
 using System.Text.RegularExpressions;
 using ANDtr.Web.Data;
@@ -15,7 +16,7 @@ namespace ANDtr.Tests;
 
 public sealed partial class WebAppFactory : WebApplicationFactory<Program>
 {
-    private const string Password = "Test-Passw0rd!";
+    public const string Password = "Test-Passw0rd!";
 
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -26,38 +27,115 @@ public sealed partial class WebAppFactory : WebApplicationFactory<Program>
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
     private static partial Regex AntiforgeryToken();
 
+    // Makes a test browser that is not logged in.
     public async Task<HttpClient> CreateAnonymousClientAsync()
     {
         await EnsureSeededAsync();
         return CreateDefaultClient();
     }
 
-    public async Task<HttpClient> CreateSignedInClientAsync(string role)
+    // Makes a test browser that is already logged in.
+    public Task<HttpClient> CreateSignedInClientAsync(string role) =>
+        CreateSignedInClientAsync($"{role.ToLowerInvariant()}@test.local", Password);
+
+    // Makes a test browser that is already logged in.
+    public async Task<HttpClient> CreateSignedInClientAsync(string email, string password)
     {
         var client = await CreateAnonymousClientAsync();
 
-        var loginPage = await client.GetAsync("/Identity/Account/Login");
-        loginPage.EnsureSuccessStatusCode();
-        var token = AntiforgeryToken().Match(await loginPage.Content.ReadAsStringAsync()).Groups[1].Value;
-
-        var response = await client.PostAsync("/Identity/Account/Login", new FormUrlEncodedContent(
-        [
-            new KeyValuePair<string, string>("Input.Email", $"{role.ToLowerInvariant()}@test.local"),
-            new KeyValuePair<string, string>("Input.Password", Password),
-            new KeyValuePair<string, string>("Input.RememberMe", "false"),
-            new KeyValuePair<string, string>("__RequestVerificationToken", token),
-        ]));
+        var response = await LoginAsync(client, email, password);
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         return client;
     }
 
+    // Fills in and sends the login form.
+    public Task<HttpResponseMessage> LoginAsync(HttpClient client, string email, string password) =>
+        PostFormAsync(client, "/Account/Login", new Dictionary<string, string>
+        {
+            ["Email"] = email,
+            ["Password"] = password,
+            ["RememberMe"] = "false",
+        });
+
+    // Loads the form page for its antiforgery token, then posts the fields to the same path.
+    public async Task<HttpResponseMessage> PostFormAsync(
+        HttpClient client, string path, Dictionary<string, string> fields, string? formPagePath = null)
+    {
+        var formPage = await client.GetAsync(formPagePath ?? path);
+        formPage.EnsureSuccessStatusCode();
+        fields["__RequestVerificationToken"] =
+            AntiforgeryToken().Match(await formPage.Content.ReadAsStringAsync()).Groups[1].Value;
+
+        return await client.PostAsync(path, new FormUrlEncodedContent(fields));
+    }
+
+    // Adds an extra user for tests that change account state, so the shared role users stay intact.
+    public async Task<ApplicationUser> CreateUserAsync(string email, string role, int? organisationId = null)
+    {
+        await EnsureSeededAsync();
+
+        using var scope = Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = new ApplicationUser
+        {
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true,
+            FullName = email,
+            OrganisationId = organisationId,
+        };
+        Assert.True((await userManager.CreateAsync(user, Password)).Succeeded);
+        Assert.True((await userManager.AddToRoleAsync(user, role)).Succeeded);
+        return user;
+    }
+
+    // Marks a user as deleted, the same way the admin Delete button does (hidden, switched off, kept).
+    public async Task DeleteAsync(string userId)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var user = await db.Users.SingleAsync(u => u.Id == userId);
+        user.DeletedAt = DateTime.UtcNow;
+        user.IsActive = false;
+        await db.SaveChangesAsync();
+    }
+
+    // Switches a user on or off.
+    public async Task SetActiveAsync(string userId, bool isActive)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var user = await db.Users.SingleAsync(u => u.Id == userId);
+        user.IsActive = isActive;
+        await db.SaveChangesAsync();
+    }
+
+    // Reads when a user last logged in.
+    public async Task<DateTime?> GetLastLoginAsync(string userId)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.Users.Where(u => u.Id == userId).Select(u => u.LastLoginAt).SingleAsync();
+    }
+
+    // Reads a user's "last seen" time and whether they are marked online.
+    public async Task<(DateTime? LastSeenAt, bool IsOnline)> GetPresenceAsync(string userId)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var user = await db.Users.AsNoTracking().SingleAsync(u => u.Id == userId);
+        return (user.LastSeenAt, user.IsOnline);
+    }
+
+    // Cleans up when the tests are finished.
     public override async ValueTask DisposeAsync()
     {
         await _connection.DisposeAsync();
         await base.DisposeAsync();
     }
 
+    // Replaces the real database with the in-memory one.
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -76,6 +154,7 @@ public sealed partial class WebAppFactory : WebApplicationFactory<Program>
         AllowAutoRedirect = false,
     });
 
+    // Makes sure the test data is created only once.
     private async Task EnsureSeededAsync()
     {
         await _gate.WaitAsync();
@@ -91,6 +170,7 @@ public sealed partial class WebAppFactory : WebApplicationFactory<Program>
         await _seeding;
     }
 
+    // Creates the database, the roles and one user for each role.
     private async Task SeedAsync()
     {
         using var scope = Services.CreateScope();

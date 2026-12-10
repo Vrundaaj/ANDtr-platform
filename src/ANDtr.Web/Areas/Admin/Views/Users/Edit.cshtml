@@ -1,0 +1,25 @@
+@* FILE: Users/Edit.cshtml (FRONT END). The edit user page. *@
+@model UserFormViewModel
+@{
+    ViewData["Title"] = "Edit user";
+}
+
+@* Link back to the list, then the user's initials, name and email. *@
+<a asp-action="Index" class="back-link">@Icons.Svg("chevron-left", 14) Back to users</a>
+<div class="page-header">
+    <div class="cell-user">
+        <span class="avatar avatar-lg tone-purple">@DisplayText.Initials(Model.FullName)</span>
+        <div>
+            <h1 class="page-title mb-1">@Model.FullName</h1>
+            <p class="page-subtitle">@Model.Email</p>
+        </div>
+    </div>
+</div>
+
+@* The form itself is in _UserForm.cshtml. *@
+<partial name="_UserForm" model="Model" />
+
+@section Scripts {
+    @* Scripts that check the fields in the browser. *@
+    <partial name="_ValidationScriptsPartial" />
+}

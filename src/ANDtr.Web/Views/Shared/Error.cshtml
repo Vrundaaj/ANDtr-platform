@@ -1,4 +1,5 @@
-﻿@model ErrorViewModel
+﻿@* FILE: Error.cshtml (FRONT END). Shown when something goes wrong in the app. *@
+@model ErrorViewModel
 @{
     ViewData["Title"] = "Error";
 }
@@ -6,6 +7,7 @@
 <h1 class="text-danger">Error.</h1>
 <h2 class="text-danger">An error occurred while processing your request.</h2>
 
+@* Show the request ID, if there is one, to help find the problem. *@
 @if (Model.ShowRequestId)
 {
     <p>
@@ -13,6 +15,7 @@
     </p>
 }
 
+@* Note for developers, from the ASP.NET template. *@
 <h3>Development Mode</h3>
 <p>
     Swapping to <strong>Development</strong> environment will display more detailed information about the error that occurred.

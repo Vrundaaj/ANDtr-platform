@@ -1,0 +1,128 @@
+@* FILE: Users/Reviews.cshtml (FRONT END). A6: the reviews one user owns, and the forms to give them to another employee. *@
+@model ReviewReassignmentViewModel
+@{
+    ViewData["Title"] = $"Reviews owned by {Model.FullName}";
+    // Reassigning needs at least one other active employee.
+    var canReassign = Model.EmployeeOptions.Count > 0;
+}
+
+@* Link back to the list, then the user's initials, name and email. *@
+<a asp-action="Index" class="back-link">@Icons.Svg("chevron-left", 14) Back to users</a>
+<div class="page-header">
+    <div class="cell-user">
+        <span class="avatar avatar-lg tone-blue">@DisplayText.Initials(Model.FullName)</span>
+        <div>
+            <h1 class="page-title mb-1">Reviews owned by @Model.FullName</h1>
+            <p class="page-subtitle">@Model.Email · @Model.Reviews.Count @(Model.Reviews.Count == 1 ? "review" : "reviews")</p>
+        </div>
+    </div>
+</div>
+
+@* Success or error message after a reassignment. *@
+<partial name="_StatusMessage" />
+
+@* Warnings: the owner has left, or there is nobody to give the reviews to. *@
+@if (!Model.IsActive && Model.Reviews.Count > 0)
+{
+    <div class="alert alert-danger mb-4" role="status">
+        @Icons.Svg("alert-circle", 18)
+        <span>This account is deactivated. Reassign these reviews so the work can carry on.</span>
+    </div>
+}
+@if (!canReassign && Model.Reviews.Count > 0)
+{
+    <div class="alert alert-danger mb-4" role="status">
+        @Icons.Svg("alert-circle", 18)
+        <span>There is no other active employee to take over. Create or reactivate an employee first.</span>
+    </div>
+}
+
+@* ---- Reassign every review at once (shown when there is more than one) ---- *@
+@if (canReassign && Model.Reviews.Count > 1)
+{
+    <section class="panel mb-4">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">Reassign all reviews</h2>
+                <p class="panel-subtitle">Give all @Model.Reviews.Count reviews to one employee. They are notified about each one.</p>
+            </div>
+        </div>
+        <div class="panel-body">
+            <form asp-action="ReassignAllReviews" asp-route-id="@Model.UserId" method="post" class="reassign-form" data-update="Reviews reassigned successfully"
+                  data-confirm="Reassign all @Model.Reviews.Count reviews?"
+                  data-confirm-detail="The chosen employee becomes the owner of every review and gets a notification for each one."
+                  data-confirm-yes="Yes, reassign all" data-confirm-tone="success">
+                <select name="newOwnerId" class="form-select" asp-items="Model.EmployeeOptions" required aria-label="New owner for all reviews">
+                    <option value="">Choose an employee…</option>
+                </select>
+                <button type="submit" class="btn btn-primary">@Icons.Svg("users", 16) Reassign all</button>
+            </form>
+        </div>
+    </section>
+}
+
+@* ---- One row for each review, each with its own Reassign form ---- *@
+<section class="panel">
+    <div class="table-wrap">
+        <table class="table app-table">
+            <thead>
+                <tr>
+                    <th>Review</th>
+                    <th>Shared with</th>
+                    <th>Notices</th>
+                    <th>Created</th>
+                    <th>Reassign to</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var review in Model.Reviews)
+                {
+                    <tr>
+                        <td><strong>@review.Name</strong></td>
+                        <td>
+                            @if (review.OrganisationName is null)
+                            {
+                                <span class="text-dash">Not shared</span>
+                            }
+                            else
+                            {
+                                @review.OrganisationName
+                            }
+                        </td>
+                        <td><span class="pill pill-count">@review.NoticeCount</span></td>
+                        <td>@review.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                        <td>
+                            @if (canReassign)
+                            {
+                                @* The review id travels in a hidden field. data-confirm asks Yes / No first, then data-update shows the 3-second circle (site.js). *@
+                                <form asp-action="ReassignReview" asp-route-id="@Model.UserId" method="post" class="reassign-form" data-update="Review reassigned successfully"
+                                      data-confirm="Reassign “@review.Name”?"
+                                      data-confirm-detail="The chosen employee becomes the owner and gets a notification."
+                                      data-confirm-yes="Yes, reassign" data-confirm-tone="success">
+                                    <input type="hidden" name="reviewId" value="@review.Id" />
+                                    <select name="newOwnerId" class="form-select form-select-sm" asp-items="Model.EmployeeOptions" required aria-label="New owner for @review.Name">
+                                        <option value="">Choose…</option>
+                                    </select>
+                                    <button type="submit" class="action is-success">@Icons.Svg("rotate", 14) Reassign</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <span class="text-dash">—</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @* No reviews: nothing to reassign. *@
+        @if (Model.Reviews.Count == 0)
+        {
+            <div class="empty-state">
+                @Icons.Svg("clipboard", 32)
+                <strong>No reviews</strong>
+                @Model.FullName does not own any risk reviews, so there is nothing to reassign.
+            </div>
+        }
+    </div>
+</section>

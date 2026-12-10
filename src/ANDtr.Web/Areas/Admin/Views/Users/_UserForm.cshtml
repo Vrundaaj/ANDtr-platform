@@ -1,0 +1,153 @@
+@* FILE: _UserForm.cshtml (FRONT END). The user form, used by both the Create and Edit pages. *@
+@model UserFormViewModel
+@{
+    // The three roles and their descriptions, shown as cards.
+    (string Role, string Description)[] roles =
+    [
+        (Roles.Admin, "Manages users, organisations and the dataset."),
+        (Roles.Employee, "Searches notices and builds risk reviews."),
+        (Roles.Customer, "Sees reviews shared with their organisation."),
+    ];
+}
+
+@* Shared by Create and Edit (A1, A2, A3). data-update: saving shows the 3-second circle, then a tick or the errors (site.js). *@
+<form asp-action="@(Model.IsEdit ? "Edit" : "Create")" asp-route-id="@Model.Id" method="post" class="panel" novalidate
+      data-update="@(Model.IsEdit ? "User updated successfully" : "User created successfully")">
+    @* General error messages appear here. *@
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger m-4 mb-0" role="alert"></div>
+
+    @* ---- Account details ---- *@
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Account details</h2>
+            <p class="form-section-text">The email is the user's login name and must be unique.</p>
+        </div>
+        <div class="row g-3">
+            @* Full name box. *@
+            <div class="col-md-6">
+                <label asp-for="FullName" class="form-label">Full name *</label>
+                <input asp-for="FullName" class="form-control" placeholder="e.g. Ana Ruiz" />
+                <span asp-validation-for="FullName"></span>
+            </div>
+            @* Email box. *@
+            <div class="col-md-6">
+                <label asp-for="Email" class="form-label">Email *</label>
+                <input asp-for="Email" type="email" class="form-control" placeholder="name@company.com" autocomplete="off" />
+                <span asp-validation-for="Email"></span>
+            </div>
+            @* Phone box (optional). Shown to the user in their profile popup. *@
+            <div class="col-md-6">
+                <label asp-for="PhoneNumber" class="form-label">Phone number</label>
+                <input asp-for="PhoneNumber" type="tel" class="form-control" placeholder="e.g. +44 7700 900123" autocomplete="off" />
+                <span asp-validation-for="PhoneNumber"></span>
+            </div>
+        </div>
+    </div>
+
+    @* ---- Password ---- *@
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Password</h2>
+            <p class="form-section-text">
+                @(Model.IsEdit ? "Leave both fields blank to keep the current password." : "Share it with the user securely; they use it to log in.")
+            </p>
+        </div>
+        <div class="row g-3">
+            @* Password box with the show / hide button. *@
+            <div class="col-md-6">
+                <label asp-for="Password" class="form-label">Password @(Model.IsEdit ? "" : "*")</label>
+                <div class="password-field">
+                    <input asp-for="Password" class="form-control" placeholder="••••••••" autocomplete="new-password" />
+                    <button type="button" class="password-toggle" data-password-toggle="Password" aria-label="Show password">
+                        @Icons.Svg("eye")@Icons.Svg("eye-off")
+                    </button>
+                </div>
+                @* Strength bar: site.js fills it while typing. *@
+                <div class="strength" data-strength-for="Password" data-score="0">
+                    <div class="strength-bars"><span></span><span></span><span></span><span></span></div>
+                    <span class="strength-label"></span>
+                </div>
+                @* Password rules: each is marked when it is met. *@
+                <ul class="rules" data-rules-for="Password">
+                    <li data-rule="length">8+ characters</li>
+                    <li data-rule="digit">A number</li>
+                    <li data-rule="upper">An upper-case letter</li>
+                </ul>
+                <span asp-validation-for="Password"></span>
+            </div>
+            @* Type the password again, to avoid typing mistakes. *@
+            <div class="col-md-6">
+                <label asp-for="ConfirmPassword" class="form-label">Confirm password @(Model.IsEdit ? "" : "*")</label>
+                <div class="password-field">
+                    <input asp-for="ConfirmPassword" class="form-control" placeholder="••••••••" autocomplete="new-password" />
+                    <button type="button" class="password-toggle" data-password-toggle="ConfirmPassword" aria-label="Show password">
+                        @Icons.Svg("eye")@Icons.Svg("eye-off")
+                    </button>
+                </div>
+                <span asp-validation-for="ConfirmPassword"></span>
+            </div>
+        </div>
+    </div>
+
+    @* ---- Role, organisation and status ---- *@
+    <div class="form-section">
+        <div>
+            <h2 class="form-section-title">Access</h2>
+            <p class="form-section-text">The role decides which pages the user can open. Customers must belong to an organisation.</p>
+        </div>
+        <div>
+            <span class="form-label d-block" id="role-label">Role *</span>
+            <div class="role-picker" role="radiogroup" aria-labelledby="role-label">
+                @* One card for each role. *@
+                @foreach (var (role, description) in roles)
+                {
+                    <label class="role-option">
+                        <input type="radio" name="Role" value="@role" checked="@(Model.Role == role)" />
+                        <strong>@role</strong>
+                        <span>@description</span>
+                    </label>
+                }
+            </div>
+            <span asp-validation-for="Role"></span>
+
+            @* Shown only when the role is Customer, and required for customers (A2). *@
+            <div class="org-panel" id="organisation-field">
+                <label asp-for="OrganisationId" class="form-label">Organisation * (customers only)</label>
+                <select asp-for="OrganisationId" asp-items="Model.OrganisationOptions" class="form-select">
+                    <option value="">Pick an organisation…</option>
+                </select>
+                <span asp-validation-for="OrganisationId"></span>
+                <div class="form-hint">The customer only sees reviews shared with this organisation.</div>
+            </div>
+
+            @* Switching off deactivates the account (A3). *@
+            <div class="form-check form-switch mt-4">
+                <input asp-for="IsActive" class="form-check-input" role="switch" />
+                <label asp-for="IsActive" class="form-check-label"></label>
+                <div class="form-hint mt-0">Inactive users cannot log in. Their comments and reviews are kept.</div>
+            </div>
+        </div>
+    </div>
+
+    @* Cancel and Save buttons. *@
+    <div class="form-actions">
+        <a class="btn btn-light btn-wide" asp-action="Index">Cancel</a>
+        <button type="submit" class="btn btn-primary btn-wide">@Icons.Svg("check-circle") Save user</button>
+    </div>
+</form>
+
+<script>
+    // Show the organisation box only for customers.
+    (() => {
+        // Find the organisation box.
+        const field = document.getElementById('organisation-field');
+        // Hide it unless the chosen role is Customer.
+        const update = () => {
+            const role = document.querySelector('input[name="Role"]:checked');
+            field.hidden = !role || role.value !== 'Customer';
+        };
+        // Check again each time the role changes, and once when the page opens.
+        document.querySelectorAll('input[name="Role"]').forEach(radio => radio.addEventListener('change', update));
+        update();
+    })();
+</script>
