@@ -49,6 +49,9 @@
                                 <li class="nav-item">
                                     <a class="nav-link @Active("Reviews")" asp-area="" asp-controller="Reviews" asp-action="Index">Reviews</a>
                                 </li>
+                                <li class="nav-item">
+                                    <a class="nav-link @Active("Notifications")" asp-area="" asp-controller="Notifications" asp-action="Index">Notifications</a>
+                                </li>
                             }
                             @* Menu links for Customers only. *@
                             @if (User.IsInRole(Roles.Customer))

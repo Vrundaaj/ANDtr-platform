@@ -213,6 +213,27 @@ public sealed class AdminPagesTests(WebAppFactory factory) : IClassFixture<WebAp
         Assert.Contains("The review was reassigned", await admin.GetStringAsync($"/Admin/Users/Reviews/{leaver.Id}"));
     }
 
+    // Test: after a reassignment the new owner can read the notification, and another employee cannot.
+    [Fact]
+    public async Task ReassignReview_NewOwnerSeesTheNotification_OtherEmployeesDoNot()
+    {
+        var admin = await factory.CreateSignedInClientAsync(Roles.Admin);
+        var leaver = await factory.CreateUserAsync("a6-notify-leaver@test.local", Roles.Employee);
+        var newOwner = await factory.CreateUserAsync("a6-notify-owner@test.local", Roles.Employee);
+        var reviewId = await AddReviewAsync(leaver.Id, "A6 notification review");
+
+        await factory.PostFormAsync(admin, $"/Admin/Users/ReassignReview/{leaver.Id}",
+            new Dictionary<string, string> { ["reviewId"] = reviewId.ToString(), ["newOwnerId"] = newOwner.Id },
+            formPagePath: $"/Admin/Users/Reviews/{leaver.Id}");
+
+        var ownerClient = await factory.CreateSignedInClientAsync(newOwner.Email!, WebAppFactory.Password);
+        var leaverClient = await factory.CreateSignedInClientAsync(leaver.Email!, WebAppFactory.Password);
+        Assert.Contains("A6 notification review", await ownerClient.GetStringAsync("/Notifications"));
+        var leaverPage = await leaverClient.GetStringAsync("/Notifications");
+        Assert.DoesNotContain("A6 notification review", leaverPage);
+        Assert.Contains("No notifications yet", leaverPage);
+    }
+
     // Test: an employee cannot open the reassign page or post the form.
     [Fact]
     public async Task ReassignReview_AsEmployee_IsDenied()

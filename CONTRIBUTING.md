@@ -133,7 +133,7 @@ builds it out.
 | Search | `Controllers/SearchController.cs` | `Employee` | _TBC_ | |
 | Reviews | `Controllers/ReviewsController.cs` | `Employee` | _TBC_ | _TBC_ — comments and sharing |
 | Shared reviews | `Controllers/SharedReviewsController.cs` | `Customer` | _TBC_ — list | _TBC_ — detail view and comments |
-| Notifications | `Controllers/NotificationsController.cs` | `Customer` | _TBC_ | |
+| Notifications | `Controllers/NotificationsController.cs` | `Employee`, `Customer` | _TBC_ | |
 | Admin users | `Areas/Admin/Controllers/UsersController.cs` | `Admin` | Vrunda | Veer — deactivation |
 | Admin organisations | `Areas/Admin/Controllers/OrganisationsController.cs` | `Admin` | Vrunda | |
 | Admin dataset | `Areas/Admin/Controllers/DatasetController.cs` | `Admin` | Veer | |

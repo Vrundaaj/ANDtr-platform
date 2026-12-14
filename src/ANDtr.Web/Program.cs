@@ -45,6 +45,7 @@ builder.Services.AddScoped<PrivacyDemoSeeder>();
 builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<OrganisationService>();
 builder.Services.AddScoped<ReviewReassignmentService>();
+builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<SharedReviewService>();
 builder.Services.AddSingleton<AccessReportService>();
 

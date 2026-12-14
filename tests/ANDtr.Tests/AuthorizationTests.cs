@@ -7,7 +7,7 @@ namespace ANDtr.Tests;
 
 public sealed class AuthorizationTests(WebAppFactory factory) : IClassFixture<WebAppFactory>
 {
-    private static readonly string[] EmployeePaths = ["/Search", "/Reviews"];
+    private static readonly string[] EmployeePaths = ["/Search", "/Reviews", "/Notifications"];
     private static readonly string[] CustomerPaths = ["/SharedReviews", "/Notifications"];
     private static readonly string[] AdminPaths =
         [
