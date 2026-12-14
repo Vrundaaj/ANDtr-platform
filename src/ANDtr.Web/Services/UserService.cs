@@ -1,4 +1,5 @@
 // FILE: UserService.cs (BACK END). All the rules for user accounts. UsersController calls these methods.
+using System.Data.Common;
 using System.Linq.Expressions;
 using ANDtr.Web.Data;
 using ANDtr.Web.Models;
@@ -365,9 +366,10 @@ public sealed class UserService(
             await db.Users.Where(u => u.Id == userId)
                 .ExecuteUpdateAsync(set => set.SetProperty(u => u.IsOnline, false).SetProperty(u => u.LastSeenAt, now));
         }
-        catch (DbUpdateException ex)
+        catch (DbException ex)
         {
             // Logging out must always work, even if this small update fails.
+            // ExecuteUpdateAsync throws the database error itself (DbException), not DbUpdateException.
             logger.LogWarning(ex, "Could not record the logout time for {UserId}", userId);
         }
     }

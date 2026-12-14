@@ -479,6 +479,24 @@ public sealed class UserServiceTests : IAsyncLifetime
         Assert.InRange(lastLogin.Value, before.AddSeconds(-1), DateTime.UtcNow.AddSeconds(1));
     }
 
+    // Test: a database error while saving the logout time is logged, and does not stop the logout.
+    [Fact]
+    public async Task RecordLogoutAsync_DatabaseError_DoesNotStopLogout()
+    {
+        var user = await _host.AddUserAsync("tom@andtr.com", Roles.Employee);
+
+        await using var scope = _host.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        // This trigger makes the database refuse the update, like a real database error would.
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER RefuseLastSeen BEFORE UPDATE OF LastSeenAt ON AspNetUsers BEGIN SELECT RAISE(ABORT, 'refused'); END");
+
+        var error = await Record.ExceptionAsync(
+            () => scope.ServiceProvider.GetRequiredService<UserService>().RecordLogoutAsync(user.Id));
+
+        Assert.Null(error);
+    }
+
     // ---- Helpers ----
 
     private static UserFormViewModel NewUser(string email, string role) => new()
